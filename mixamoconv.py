@@ -31,6 +31,41 @@ from mathutils import Vector, Quaternion
 log = logging.getLogger(__name__)
 #log.setLevel('DEBUG')
 
+
+def get_action_fcurves(obj):
+    """Return the F-Curves assigned to obj across old and slotted Actions.
+
+    Blender 4.4 introduced Action Slots and Blender 5 removed the legacy
+    Action.fcurves property. Imported FBX animations use the new channel-bag
+    storage, while older Blender versions expose F-Curves directly on Action.
+    """
+    animation_data = getattr(obj, "animation_data", None)
+    action = getattr(animation_data, "action", None)
+    if action is None:
+        raise ValueError("object has no active animation action")
+
+    # Blender <= 4.x legacy Actions.
+    if hasattr(action, "fcurves"):
+        return action.fcurves
+
+    # Blender 4.4+/5.x slotted Actions.
+    slot = getattr(animation_data, "action_slot", None)
+    if slot is None:
+        slots = getattr(action, "slots", None)
+        if slots and len(slots):
+            slot = slots[0]
+
+    if slot is not None:
+        for layer in action.layers:
+            for strip in layer.strips:
+                if strip.type != 'KEYFRAME':
+                    continue
+                channelbag = strip.channelbag(slot, ensure=False)
+                if channelbag is not None:
+                    return channelbag.fcurves
+
+    raise ValueError("active action has no F-Curve channel bag")
+
 def remove_namespace(s=''):
     """function for removing all namespaces from strings, objects or even armatrure bones"""
 
@@ -148,7 +183,7 @@ def apply_restoffset(armature, hipbone, restoffset):
     # apply restoffset to animation of hip
     restoffset_local = (restoffset[0], restoffset[2], -restoffset[1])
     for axis in range(3):
-        fcurve = armature.animation_data.action.fcurves.find("pose.bones[\"" + hipbone.name + "\"].location", index=axis)
+        fcurve = get_action_fcurves(armature).find("pose.bones[\"" + hipbone.name + "\"].location", index=axis)
         for pi in range(len(fcurve.keyframe_points)):
             fcurve.keyframe_points[pi].co.y -= restoffset_local[axis] / armature.scale.x
     return 1
@@ -170,7 +205,7 @@ def apply_kneefix(armature, offset, bonenames=['RightUpLeg', 'LeftUpLeg']):
 
 def get_all_quaternion_curves(object):
     """returns all quaternion fcurves of object/bones packed together in a touple per object/bone"""
-    fcurves = object.animation_data.action.fcurves
+    fcurves = get_action_fcurves(object)
     if fcurves.find('rotation_quaternion'):
         yield (fcurves.find('rotation_quaternion', index=0), fcurves.find('rotation_quaternion', index=1), fcurves.find('rotation_quaternion', index=2), fcurves.find('rotation_quaternion', index=3))
     if object.type == 'ARMATURE':
@@ -250,10 +285,11 @@ def hip_to_root(armature, use_x=True, use_y=True, use_z=True, on_ground=True, us
 
     # Scale by ScaleFactor
     if scale != 1.0:
+        fcurves = get_action_fcurves(root)
         for i in range(3):
-            fcurve = root.animation_data.action.fcurves.find('scale', index=i)
+            fcurve = fcurves.find('scale', index=i)
             if fcurve != None:
-                root.animation_data.action.fcurves.remove(fcurve)
+                fcurves.remove(fcurve)
         root.scale *= scale
         yield Status("scaling")
 
@@ -371,7 +407,12 @@ def hip_to_root(armature, use_x=True, use_y=True, use_z=True, on_ground=True, us
     hipsbaker.select_set(False)
 
     bpy.ops.object.mode_set(mode='POSE')
-    hips.bone.select = True
+    # Blender 5 stores pose selection on PoseBone. Older versions stored it
+    # on the underlying Armature Bone.
+    if hasattr(hips, "select"):
+        hips.select = True
+    else:
+        hips.bone.select = True
     root.data.bones.active = hips.bone
 
     c_hips_copy_loc = hips.constraints.new(type='COPY_LOCATION')
