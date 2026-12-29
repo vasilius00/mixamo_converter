@@ -1,19 +1,54 @@
 # Mixamo Converter
-is a Blender Plugin that Converts Mixamo animations to work in Unreal Engine 4 with root motion
-Blender 2.80 or newer needed to work. For blender 2.78+ use blender27 branch of the converter.
 
-### It can
-* convert single animations (FBX or Collada) if they are previously imported by the user
-* Batch convert all input FBX and Collada files from a folder to a new location
-* Renames the bones in the skeleton to match the maniquine unreal skeleton
+Mixamo Converter is a Blender add-on that converts Mixamo animations
+for use in Unreal Engine with root motion support.
+
+Originally developed by [enziop](https://github.com/enziop/mixamo_converter),
+this fork builds on the Blender 5 animation API compatibility work by
+[royassis](https://github.com/royassis/mixamo_converter/tree/blender-5.2-compat).
+
+## Features
+
+- Convert individual Mixamo animations.
+- Batch convert FBX animations from an input folder to an output folder.
+- Rename bones to match the Unreal Engine mannequin skeleton.
+- Transfer motion from the hips to the root.
+
+## Blender 5.2 / 5.3 Compatibility
+
+This fork fixes an add-on registration error caused by importing
+Object from the unavailable bpy_types module, using the public
+bpy.types API instead.
+
+### Tested versions
+
+| Blender | Operating System | Status |
+|---------|------------------|--------|
+| 5.2.0 | Linux | Passed |
+| 5.2.6 | Linux | Passed |
+| 5.3.1 | Linux | Passed |
+| 5.3.1 | Windows | Passed |
+
+Linux testing included add-on registration and synthetic
+FBX root motion conversion.
+
+Windows testing included Mixamo FBX conversion and
+animation import into Unreal Engine 5.8.4.
 
 ## Installation
-* first you have to get blender from https://www.blender.org/download/
-* Download Mixamo Converter repository as ZIP (no need to unpack it)
-* Open up Blender
-* go to: Edit -> Preferences -> Addons -> Install from File...
-* select the ZIP you downloaded and click install from file
-* now it should be in the list (search for mixamo) and you can enable it
+
+1. Download [Blender](https://www.blender.org/download/).
+2. Select the `blender-531-compat` branch.
+3. Click **Code > Download ZIP**.
+4. Open Blender.
+5. Navigate to **Edit > Preferences > Add-ons**.
+6. Select **Install from Disk** and choose the downloaded ZIP file.
+7. Enable **Mixamo Converter**.
+
+## Legacy Versions
+
+For older Blender versions, refer to the
+[original repository](https://github.com/enziop/mixamo_converter).
 
 ## Usage
 The Addon UI is located in the UI Region of the 3D view.
